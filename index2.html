@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>의학 데이터 로지스틱 회귀 분석기 (실제 CSV · IRLS)</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --danger: #ef4444;
+      --age: #8b5cf6;
+      --age-bg: #f5f3ff;
+      --sex: #10b981;
+      --sex-bg: #ecfdf5;
+      --comorb: #f97316;
+      --comorb-bg: #fff7ed;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+
+    .header {
+      background: linear-gradient(135deg, #0f172a, #1e3a8a);
+      color: #ffffff;
+      padding: 20px 22px;
+      border-radius: 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+    }
+    .header h1 { margin: 0 0 6px; font-size: 1.25rem; letter-spacing: -0.02em; }
+    .header p { margin: 0 0 12px; font-size: 0.85rem; color: #cbd5e1; }
+    .data-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 11px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      border: 1.5px solid transparent;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-upload { background: #38bdf8; color: #0f172a; }
+    .btn-upload:hover { background: #7dd3fc; }
+    .btn-demo { background: rgba(255,255,255,0.12); color: #fff; border-color: rgba(255,255,255,0.28); }
+    .btn-demo:hover { background: rgba(255,255,255,0.2); }
+
+    .paste-box {
+      margin-top: 10px;
+      background: rgba(15, 23, 42, 0.35);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 0.8rem;
+    }
+    .paste-box summary { cursor: pointer; font-weight: 700; color: #e2e8f0; }
+    .paste-box textarea {
+      width: 100%;
+      height: 110px;
+      margin-top: 8px;
+      border-radius: 8px;
+      border: none;
+      padding: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.74rem;
+      resize: vertical;
+    }
+
+    .status-banner {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      background: rgba(251, 191, 36, 0.18);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fef3c7;
+    }
+    .status-banner.real {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: rgba(52, 211, 153, 0.5);
+      color: #d1fae5;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--card);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.05);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.92rem;
+      font-weight: 800;
+      margin: 0 0 10px;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: #eff6ff;
+      color: var(--primary);
+      font-weight: 700;
+    }
+    .badge.n { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+    .badge.warn { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+
+    .map-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .map-field label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+    .map-field select {
+      width: 100%;
+      padding: 7px 8px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      font-size: 0.8rem;
+      background: #f8fafc;
+      color: var(--text);
+    }
+
+    .radio-opt {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 11px;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 7px;
+      cursor: pointer;
+      gap: 8px;
+    }
+    .radio-opt.selected { border-color: var(--primary); background: #eff6ff; }
+    .radio-opt input { accent-color: var(--primary); transform: scale(1.12); flex-shrink: 0; }
+    .opt-main { font-size: 0.84rem; font-weight: 700; display: block; }
+    .opt-sub { font-size: 0.72rem; color: var(--muted); display: block; }
+    .opt-left { display: flex; align-items: flex-start; gap: 9px; }
+
+    .zero-opt {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 9px 11px;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      margin-top: 8px;
+      cursor: pointer;
+    }
+    .zero-opt input { margin-top: 2px; accent-color: var(--primary); }
+
+    .adj-opt {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-left: 5px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: 0.16s;
+      background: #fff;
+    }
+    .adj-opt input { display: none; }
+    .adj-left { display: flex; align-items: center; gap: 9px; }
+    .adj-emoji {
+      font-size: 1.15rem;
+      width: 32px; height: 32px;
+      border-radius: 9px;
+      background: #f1f5f9;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .adj-name { font-size: 0.85rem; font-weight: 700; display: block; }
+    .adj-col { font-size: 0.72rem; color: var(--muted); }
+    .status-pill {
+      font-size: 0.7rem; font-weight: 700;
+      padding: 3px 8px; border-radius: 99px;
+      background: #f1f5f9; color: #64748b;
+      white-space: nowrap;
+    }
+    .adj-opt.age.active { border-color: var(--age); border-left-color: var(--age); background: var(--age-bg); }
+    .adj-opt.age.active .status-pill { background: var(--age); color: #fff; }
+    .adj-opt.sex.active { border-color: var(--sex); border-left-color: var(--sex); background: var(--sex-bg); }
+    .adj-opt.sex.active .status-pill { background: var(--sex); color: #fff; }
+    .adj-opt.comorb.active { border-color: var(--comorb); border-left-color: var(--comorb); background: var(--comorb-bg); }
+    .adj-opt.comorb.active .status-pill { background: var(--comorb); color: #fff; }
+
+    .chip-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .chip { font-size: 0.73rem; font-weight: 700; padding: 3px 9px; border-radius: 99px; color: #fff; }
+    .chip.none { background: #e2e8f0; color: #475569; }
+    .chip.age { background: var(--age); }
+    .chip.sex { background: var(--sex); }
+    .chip.comorb { background: var(--comorb); }
+
+    .canvas-wrap { position: relative; }
+    canvas {
+      width: 100%;
+      display: block;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+    }
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.95);
+      color: #f8fafc;
+      padding: 9px 11px;
+      border-radius: 10px;
+      font-size: 0.75rem;
+      max-width: 240px;
+      border-left: 3.5px solid var(--danger);
+      box-shadow: 0 8px 18px rgba(0,0,0,0.25);
+      opacity: 0;
+      transition: opacity 0.12s;
+      z-index: 10;
+    }
+    .tooltip.show { opacity: 1; }
+    .caption {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin: 5px 0 12px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .receipt {
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 16px;
+      padding: 16px;
+      margin-top: 12px;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 10px 0 12px;
+    }
+    @media (max-width: 600px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+    .m-box { background: #1e293b; padding: 10px; border-radius: 11px; }
+    .m-label { font-size: 0.68rem; color: #94a3b8; }
+    .m-val { font-size: 1.08rem; font-weight: 800; color: #38bdf8; margin-top: 2px; }
+    .m-sub { font-size: 0.69rem; color: #cbd5e1; margin-top: 2px; }
+    .verdict {
+      background: rgba(56, 189, 248, 0.12);
+      border-left: 3.5px solid #38bdf8;
+      padding: 9px 11px;
+      border-radius: 9px;
+      font-size: 0.8rem;
+    }
+    .vif-warn {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(245, 158, 11, 0.18);
+      color: #fde68a;
+      font-size: 0.76rem;
+      display: none;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      min-width: 500px;
+    }
+    th, td {
+      padding: 8px 9px;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+    }
+    th { background: #f8fafc; color: #334155; font-weight: 700; }
+    tr.active-row { background: #eff6ff; font-weight: 700; }
+    .sig-yes { color: #15803d; font-weight: 700; }
+    .sig-no { color: #b45309; font-weight: 700; }
+
+    .info-list { margin: 6px 0 0; padding-left: 18px; font-size: 0.78rem; color: #334155; }
+    .info-list li { margin-bottom: 5px; }
+    .error-msg {
+      background: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      display: none;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>의학 데이터 로지스틱 회귀 분석기 (실제 CSV · IRLS)</h1>
+      <p>CSV 파일을 업로드하거나 텍스트로 붙여넣으면 브라우저에서 직접 다변량 로지스틱 회귀(최대우도추정·뉴턴-랩슨법)와 Cook's D(4/n) 민감도 분석을 계산합니다.</p>
+      <div class="data-bar">
+        <label class="btn btn-upload">
+          📂 실제 CSV 파일 업로드
+          <input type="file" id="csvInput" accept=".csv,text/csv,text/plain" style="display:none;" />
+        </label>
+        <button class="btn btn-demo" id="loadDemoBtn">🧪 내장 합성 데모로 되돌리기 (n=150)</button>
+      </div>
+      <details class="paste-box">
+        <summary>📋 CSV 텍스트 직접 붙여넣기 (모바일에서 파일 선택이 안 될 때)</summary>
+        <textarea id="csvPasteArea" placeholder="첫 줄에 열 이름이 포함된 CSV 내용을 그대로 붙여넣으세요.&#10;예) Glucose,Age,Sex,BMI,Outcome&#10;148,50,0,33.6,1"></textarea>
+        <button class="btn btn-upload" id="applyPasteBtn" style="margin-top:8px;">붙여넣은 CSV 적용하기</button>
+      </details>
+      <div class="status-banner" id="dataStatus"></div>
+    </div>
+
+    <div class="error-msg" id="errorBox"></div>
+
+    <div class="grid">
+      <!-- 좌측 설정 패널 -->
+      <div>
+        <div class="panel">
+          <div class="section-title">
+            <span>1. 변수 열(Column) 연결</span>
+            <span class="badge" id="fileColsBadge">자동 감지</span>
+          </div>
+          <div class="map-grid">
+            <div class="map-field">
+              <label for="colY">결과 Y (0/1 이진)</label>
+              <select id="colY"></select>
+            </div>
+            <div class="map-field">
+              <label for="colX">주요 원인 X (연속/수치)</label>
+              <select id="colX"></select>
+            </div>
+            <div class="map-field">
+              <label for="colAge">🧓 나이(Age) 열</label>
+              <select id="colAge"></select>
+            </div>
+            <div class="map-field">
+              <label for="colSex">🧬 성별/임신 열</label>
+              <select id="colSex"></select>
+            </div>
+            <div class="map-field" style="grid-column: span 2;">
+              <label for="colComorb">🩺 기저질환 지표(BMI·콜레스테롤·혈압 등) 열</label>
+              <select id="colComorb"></select>
+            </div>
+          </div>
+          <label class="zero-opt">
+            <input type="checkbox" id="dropZeros" />
+            <span>
+              <strong>생리학적 0 오류값 제외</strong> (X·기저질환 열이 0인 행 제거)<br>
+              <span style="color:#64748b;" id="zeroCountText">현재 선택 열의 0값: 0건 (성별·임신 횟수는 제외 대상 아님)</span>
+            </span>
+          </label>
+        </div>
+
+        <div class="panel">
+          <div class="section-title">
+            <span>2. 극단값·스케일 처리 (민감도 분석)</span>
+            <span class="badge">객관적 기준</span>
+          </div>
+          <label class="radio-opt selected">
+            <span class="opt-left">
+              <input type="radio" name="outlier" value="raw" checked />
+              <span>
+                <span class="opt-main">원본 전체 데이터 포함</span>
+                <span class="opt-sub">결측·선택적 0값 제외 후 모든 유효 행 분석</span>
+              </span>
+            </span>
+          </label>
+          <label class="radio-opt">
+            <span class="opt-left">
+              <input type="radio" name="outlier" value="cook" />
+              <span>
+                <span class="opt-main">고영향점 제외 (Cook's D &gt; 4/n)</span>
+                <span class="opt-sub" id="cookRuleSub">기준치 계산 대기 중</span>
+              </span>
+            </span>
+          </label>
+          <label class="radio-opt">
+            <span class="opt-left">
+              <input type="radio" name="outlier" value="log" />
+              <span>
+                <span class="opt-main">원인 변수(X) 로그 변환 적용</span>
+                <span class="opt-sub">정규분포 조건이 아니라 극단값 지렛대 효과 완화 목적</span>
+              </span>
+            </span>
+          </label>
+        </div>
+
+        <div class="panel">
+          <div class="section-title">
+            <span>3. 보정할 교란변수 (다변량 투입)</span>
+            <span class="badge">실제 IRLS 재계산</span>
+          </div>
+
+          <label class="adj-opt age" data-key="age">
+            <input type="checkbox" class="adj-check" value="age" />
+            <div class="adj-left">
+              <div class="adj-emoji">🧓</div>
+              <div>
+                <span class="adj-name">나이(연령) 보정</span>
+                <span class="adj-col" id="lblAgeCol">미연결</span>
+              </div>
+            </div>
+            <span class="status-pill">미적용</span>
+          </label>
+
+          <label class="adj-opt sex" data-key="sex">
+            <input type="checkbox" class="adj-check" value="sex" />
+            <div class="adj-left">
+              <div class="adj-emoji">🧬</div>
+              <div>
+                <span class="adj-name">성별/생물학적 요인 보정</span>
+                <span class="adj-col" id="lblSexCol">미연결</span>
+              </div>
+            </div>
+            <span class="status-pill">미적용</span>
+          </label>
+
+          <label class="adj-opt comorb" data-key="comorb">
+            <input type="checkbox" class="adj-check" value="comorb" />
+            <div class="adj-left">
+              <div class="adj-emoji">🩺</div>
+              <div>
+                <span class="adj-name">기저질환 지표 보정</span>
+                <span class="adj-col" id="lblComorbCol">미연결</span>
+              </div>
+            </div>
+            <span class="status-pill">미적용</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 우측 결과 패널 -->
+      <div>
+        <div class="panel">
+          <div class="section-title">
+            <span>실시간 시그모이드 곡선 &amp; Forest Plot</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <span class="badge n" id="sampleBadge">유효 n = 150</span>
+              <span class="badge warn" id="flaggedBadge">고영향점 0명</span>
+            </div>
+          </div>
+          <div class="chip-bar" id="chipBar"></div>
+
+          <div class="canvas-wrap">
+            <canvas id="sigmoidCanvas" width="680" height="250"></canvas>
+            <div class="tooltip" id="dotTooltip"></div>
+          </div>
+          <div class="caption">
+            <span id="xCaption">X축: Glucose · 🔴 빨간 점(Cook's D &gt; 4/n)을 터치·마우스오버하세요</span>
+            <span>곡선: 다른 보정변수를 평균에 고정한 조건부 확률</span>
+          </div>
+
+          <canvas id="forestCanvas" width="680" height="106"></canvas>
+          <div class="caption" style="margin-bottom:0;">
+            <span id="forestCaption">원인 변수(X) 1 SD 증가당 오즈비(OR) 95% 신뢰구간 (로그 스케일)</span>
+            <span>빨간 점선(OR=1.0) 미포함 시 유의</span>
+          </div>
+
+          <div class="receipt">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+              <strong style="font-size:0.86rem; color:#e2e8f0;">실제 IRLS 로지스틱 회귀 결과 (원인 변수 X 기준)</strong>
+              <span id="convBadge" style="font-size:0.72rem; color:#34d399; font-weight:700;">수렴 완료</span>
+            </div>
+            <div class="metrics">
+              <div class="m-box">
+                <div class="m-label">보정 OR (1 SD당)</div>
+                <div class="m-val" id="orSdVal">-</div>
+                <div class="m-sub" id="ciSdVal">95% CI: -</div>
+              </div>
+              <div class="m-box">
+                <div class="m-label">원단위 OR (1 증가당)</div>
+                <div class="m-val" id="orRawVal">-</div>
+                <div class="m-sub" id="betaRawVal">β = -</div>
+              </div>
+              <div class="m-box">
+                <div class="m-label">Wald p-값</div>
+                <div class="m-val" id="pVal">-</div>
+                <div class="m-sub" id="sigText">-</div>
+              </div>
+              <div class="m-box">
+                <div class="m-label">McFadden R² / n</div>
+                <div class="m-val" id="r2Val">-</div>
+                <div class="m-sub" id="nMeta">제외 0명</div>
+              </div>
+            </div>
+            <div class="verdict" id="verdictText">계산 대기 중...</div>
+            <div class="vif-warn" id="vifWarn"></div>
+          </div>
+        </div>
+
+        <!-- 보정 전후 자동 비교표 -->
+        <div class="panel">
+          <div class="section-title">
+            <span>보정 전·후 및 민감도 분석 실제 비교표 (제출 보고서 복사 가능)</span>
+            <span class="badge">실시간 자동 계산</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>분석 조건</th>
+                  <th>표본 n</th>
+                  <th>OR (1 SD당)</th>
+                  <th>95% CI</th>
+                  <th>p-값</th>
+                  <th>유의성 (1.0 기준)</th>
+                </tr>
+              </thead>
+              <tbody id="compareBody"></tbody>
+            </table>
+          </div>
+          <p style="font-size:0.74rem; color:#64748b; margin:8px 0 0;">
+            * 신뢰구간(95% CI)에 <strong>1.0이 포함</strong>되면 "효과가 0이다"라는 뜻이 아니라, 두 집단의 위험도에 차이가 없을 가능성(OR=1)을 통계적으로 배제할 근거가 부족함을 의미합니다.
+          </p>
+        </div>
+
+        <!-- 정확한 출처 및 한계 -->
+        <div class="panel">
+          <div class="section-title">
+            <span>데이터 출처 · 통계 방법 · 한계점</span>
+            <span class="badge">투명성 고지</span>
+          </div>
+          <ul class="info-list">
+            <li><strong>Pima Indians Diabetes Database</strong> — 원천: U.S. National Institute of Diabetes and Kidney Diseases (NIDDK), 공개 배포: Kaggle (<code>uciml/pima-indians-diabetes-database</code>) · 표본 수: <strong>768명</strong> (만 21세 이상 여성). Glucose·BloodPressure·SkinThickness·Insulin·BMI의 <code>0</code>값은 결측치일 수 있어 선택적 제외 옵션을 제공합니다.</li>
+            <li><strong>Heart Disease (Cleveland) Dataset</strong> — 원천: UCI Machine Learning Repository (<em>Heart Disease</em>, Detrano et al., 1989) · 표본 수: <strong>303명</strong>. 결측 표기(<code>?</code>) 행을 자동 제외하며, <code>num</code>이 0~4인 경우 이진화(<code>num &gt; 0 → 1</code>)해 분석합니다.</li>
+            <li><strong>국민건강영양조사 (KNHANES)</strong> — 원천: 질병관리청(KDCA) 원시자료 공개 포털 (<code>knhanes.kdca.go.kr</code>) · 표본 수: 조사 연도·결측 제외 기준에 따라 변동되며, 앱에서는 <strong>업로드된 CSV의 실제 유효 행 수(n)</strong>를 자동 집계합니다.</li>
+            <li><strong>내장 합성 데모 데이터 (n=150)</strong> — 외부 CSV 삽입 전 계산 엔진을 시험하기 위해 시드 2026으로 생성한 가상 자료이며, 실제 환자 데이터가 아닙니다.</li>
+            <li><strong>통계 가정 및 한계:</strong> (1) 로지스틱 회귀는 입력 변수의 정규분포를 필수로 요구하지 않으며, 로그 변환은 극단값의 지렛대 효과(Leverage) 완화용 선택지입니다. (2) 당뇨병·대사증후군처럼 유병률이 높은 질환에서는 오즈비(OR)가 상대위험도(RR)보다 위험을 과대추정할 수 있습니다. (3) 본 도구는 탐색·교육용이며 임상 진단 근거로 사용할 수 없습니다.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ★ 코드 안에 CSV를 직접 심어 제출할 때 아래 백틱(`) 사이에 내용을 붙여넣으세요.
+    const EMBEDDED_CSV = ``;
+
+    // ---------- 1. 수학·통계 유틸 (IRLS 다변량 로지스틱 회귀) ----------
+    function sigmoid(z) {
+      const c = Math.max(-30, Math.min(30, z));
+      return 1 / (1 + Math.exp(-c));
+    }
+
+    function erfc(x) {
+      const z = Math.abs(x);
+      const t = 1 / (1 + 0.5 * z);
+      const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 +
+        t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 +
+        t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+      return x >= 0 ? r : 2 - r;
+    }
+    function pFromZ(z) { return erfc(Math.abs(z) / Math.SQRT2); }
+
+    function toNum(v) {
+      if (v === null || v === undefined) return NaN;
+      const s = String(v).trim();
+      if (s === "" || s === "?" || /^(na|nan|null)$/i.test(s)) return NaN;
+      const n = Number(s);
+      return Number.isFinite(n) ? n : NaN;
+    }
+
+    function invertMatrix(M) {
+      const n = M.length;
+      const A = M.map((row, i) => [
+        ...row.map(v => v),
+        ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0))
+      ]);
+      for (let i = 0; i < n; i++) {
+        let maxRow = i;
+        for (let k = i + 1; k < n; k++) {
+          if (Math.abs(A[k][i]) > Math.abs(A[maxRow][i])) maxRow = k;
+        }
+        if (Math.abs(A[maxRow][i]) < 1e-12) return null;
+        [A[i], A[maxRow]] = [A[maxRow], A[i]];
+        const piv = A[i][i];
+        for (let j = 0; j < 2 * n; j++) A[i][j] /= piv;
+        for (let k = 0; k < n; k++) {
+          if (k === i) continue;
+          const f = A[k][i];
+          for (let j = 0; j < 2 * n; j++) A[k][j] -= f * A[i][j];
+        }
+      }
+      return A.map(row => row.slice(n));
+    }
+
+    function logLik(Z, y, g) {
+      let sum = 0;
+      for (let i = 0; i < Z.length; i++) {
+        let eta = 0;
+        for (let j = 0; j < g.length; j++) eta += Z[i][j] * g[j];
+        const p = Math.min(1 - 1e-12, Math.max(1e-12, sigmoid(eta)));
+        sum += y[i] * Math.log(p) + (1 - y[i]) * Math.log(1 - p);
+      }
+      return sum;
+    }
+
+    function computeVIF(Zstd, k) {
+      if (k < 2) return [];
+      const n = Zstd.length;
+      const R = Array.from({ length: k }, () => Array(k).fill(0));
+      for (let a = 0; a < k; a++) {
+        for (let b = 0; b < k; b++) {
+          let s = 0;
+          for (let i = 0; i < n; i++) s += Zstd[i][a + 1] * Zstd[i][b + 1];
+          R[a][b] = s / n;
+        }
+      }
+      const Rinv = invertMatrix(R);
+      if (!Rinv) return Array(k).fill(Infinity);
+      return Array.from({ length: k }, (_, a) => Rinv[a][a]);
+    }
+
+    function fitLogisticIRLS(rows, cols, useLogX) {
+      const n = rows.length;
+      if (n < cols.length + 10) {
+        return { error: `표본 수(n=${n})가 너무 적어 다변량 회귀를 안정적으로 적합할 수 없습니다.` };
+      }
+
+      const y = rows.map(r => r._y);
+      const yMean = y.reduce((a, b) => a + b, 0) / n;
+      if (yMean === 0 || yMean === 1) {
+        return { error: "결과 변수(Y)가 모두 0이거나 모두 1이어서 로지스틱 회귀를 계산할 수 없습니다." };
+      }
+
+      let logShift = 0;
+      let logFormula = "";
+      if (useLogX) {
+        const minX = Math.min(...rows.map(r => r._x));
+        if (minX <= 0) logShift = 1 - minX;
+        logFormula = logShift > 0 ? `ln(X + ${logShift.toFixed(2)})` : "ln(X)";
+      }
+
+      const activeCols = [];
+      const rawMat = rows.map(() => []);
+      const droppedCols = [];
+
+      cols.forEach((col, cIdx) => {
+        const vals = rows.map(r => {
+          const v = cIdx === 0 ? r._x : r._covs[col.key];
+          return (cIdx === 0 && useLogX) ? Math.log(v + logShift) : v;
+        });
+        const mean = vals.reduce((a, b) => a + b, 0) / n;
+        const varSum = vals.reduce((a, v) => a + (v - mean) ** 2, 0) / n;
+        const sd = Math.sqrt(varSum);
+        if (!Number.isFinite(sd) || sd < 1e-10) {
+          droppedCols.push(col.label);
+          return;
+        }
+        activeCols.push({ ...col, mean, sd });
+        for (let i = 0; i < n; i++) rawMat[i].push((vals[i] - mean) / sd);
+      });
+
+      if (activeCols.length === 0 || !activeCols[0].isPrimary) {
+        return { error: "원인 변수(X)가 모두 같은 값이거나 유효하지 않아 분석할 수 없습니다." };
+      }
+
+      const p = activeCols.length + 1;
+      const Z = rawMat.map(r => [1, ...r]);
+
+      let gamma = Array(p).fill(0);
+      gamma[0] = Math.log(Math.min(0.99, Math.max(0.01, yMean)) / Math.min(0.99, Math.max(0.01, 1 - yMean)));
+
+      let converged = false;
+      let ridgeUsed = false;
+      let iters = 0;
+      let Iinv = null;
+      let currLL = logLik(Z, y, gamma);
+
+      for (iters = 1; iters <= 45; iters++) {
+        const gVec = Array(p).fill(0);
+        const I = Array.from({ length: p }, () => Array(p).fill(0));
+
+        for (let i = 0; i < n; i++) {
+          let eta = 0;
+          for (let j = 0; j < p; j++) eta += Z[i][j] * gamma[j];
+          const prob = sigmoid(eta);
+          const w = Math.max(1e-9, prob * (1 - prob));
+          const diff = y[i] - prob;
+          for (let j = 0; j < p; j++) {
+            gVec[j] += Z[i][j] * diff;
+            for (let k = j; k < p; k++) I[j][k] += Z[i][j] * w * Z[i][k];
+          }
+        }
+        for (let j = 0; j < p; j++) {
+          for (let k = 0; k < j; k++) I[j][k] = I[k][j];
+        }
+
+        Iinv = invertMatrix(I);
+        if (!Iinv) {
+          ridgeUsed = true;
+          for (let j = 1; j < p; j++) I[j][j] += 1e-4;
+          Iinv = invertMatrix(I);
+          if (!Iinv) return { error: "완전 분리 또는 심한 다중공선성으로 회귀 행렬이 수렴하지 못했습니다." };
+        }
+
+        const delta = Array(p).fill(0);
+        for (let j = 0; j < p; j++) {
+          for (let k = 0; k < p; k++) delta[j] += Iinv[j][k] * gVec[k];
+        }
+
+        let step = 1.0;
+        let accepted = false;
+        while (step >= 1 / 128) {
+          const cand = gamma.map((v, j) => v + step * delta[j]);
+          const candLL = logLik(Z, y, cand);
+          if (candLL >= currLL - 1e-9 && Number.isFinite(candLL)) {
+            const maxStep = Math.max(...delta.map(d => Math.abs(step * d)));
+            gamma = cand;
+            currLL = candLL;
+            accepted = true;
+            if (maxStep < 1e-7) converged = true;
+            break;
+          }
+          step /= 2;
+        }
+        if (converged || !accepted) break;
+      }
+
+      const I = Array.from({ length: p }, () => Array(p).fill(0));
+      const probs = Array(n);
+      const ws = Array(n);
+      for (let i = 0; i < n; i++) {
+        let eta = 0;
+        for (let j = 0; j < p; j++) eta += Z[i][j] * gamma[j];
+        probs[i] = sigmoid(eta);
+        ws[i] = Math.max(1e-9, probs[i] * (1 - probs[i]));
+        for (let j = 0; j < p; j++) {
+          for (let k = j; k < p; k++) I[j][k] += Z[i][j] * ws[i] * Z[i][k];
+        }
+      }
+      for (let j = 0; j < p; j++) {
+        for (let k = 0; k < j; k++) I[j][k] = I[k][j];
+      }
+      Iinv = invertMatrix(I);
+      if (!Iinv) {
+        ridgeUsed = true;
+        for (let j = 1; j < p; j++) I[j][j] += 1e-4;
+        Iinv = invertMatrix(I);
+        if (!Iinv) return { error: "공분산 행렬을 계산할 수 없어 결과를 산출하지 못했습니다." };
+      }
+
+      const cookMap = new Map();
+      const cookThreshold = 4 / n;
+      for (let i = 0; i < n; i++) {
+        let quad = 0;
+        for (let j = 0; j < p; j++) {
+          let rowDot = 0;
+          for (let k = 0; k < p; k++) rowDot += Iinv[j][k] * Z[i][k];
+          quad += Z[i][j] * rowDot;
+        }
+        const h = Math.min(0.999, Math.max(0, ws[i] * quad));
+        const cookD = ((y[i] - probs[i]) ** 2 * quad) / (p * Math.pow(1 - h, 2));
+        cookMap.set(rows[i]._rowId, { cookD, prob: probs[i], h });
+      }
+
+      const llNull = n * (yMean * Math.log(yMean) + (1 - yMean) * Math.log(1 - yMean));
+      const pseudoR2 = Math.max(0, 1 - currLL / llNull);
+
+      const g1 = gamma[1];
+      const se1 = Math.sqrt(Math.max(1e-12, Iinv[1][1]));
+      const z1 = g1 / se1;
+      const p1 = pFromZ(z1);
+      const sd1 = activeCols[0].sd;
+
+      const orSd = Math.exp(g1);
+      const lowSd = Math.exp(g1 - 1.96 * se1);
+      const highSd = Math.exp(g1 + 1.96 * se1);
+
+      const betaRaw = g1 / sd1;
+      const orRaw = Math.exp(betaRaw);
+      const vifs = computeVIF(Z, activeCols.length);
+
+      return {
+        n, p, gamma, activeCols, droppedCols,
+        intercept: gamma[0],
+        g1, se1, z1, p1,
+        orSd, lowSd, highSd,
+        betaRaw, orRaw,
+        pseudoR2,
+        converged, ridgeUsed, iters,
+        useLogX, logShift, logFormula,
+        cookMap, cookThreshold,
+        vifs
+      };
+    }
+
+    // ---------- 2. CSV 파서 & 합성 데모 ----------
+    function parseCSV(text) {
+      const clean = text.replace(/^\uFEFF/, "").trim();
+      if (!clean) return null;
+      const lines = [];
+      let row = [], field = "", inQuote = false;
+      for (let i = 0; i < clean.length; i++) {
+        const ch = clean[i], next = clean[i + 1];
+        if (ch === '"') {
+          if (inQuote && next === '"') { field += '"'; i++; }
+          else inQuote = !inQuote;
+        } else if (ch === ',' && !inQuote) {
+          row.push(field.trim()); field = "";
+        } else if ((ch === '\n' || ch === '\r') && !inQuote) {
+          if (ch === '\r' && next === '\n') i++;
+          row.push(field.trim());
+          if (row.some(v => v !== "")) lines.push(row);
+          row = []; field = "";
+        } else {
+          field += ch;
+        }
+      }
+      row.push(field.trim());
+      if (row.some(v => v !== "")) lines.push(row);
+      if (lines.length < 2) return null;
+
+      const headers = lines[0];
+      const records = lines.slice(1).map((vals, idx) => {
+        const obj = { _rowId: idx + 2 };
+        headers.forEach((h, i) => { obj[h] = vals[i] ?? ""; });
+        return obj;
+      });
+      return { headers, records };
+    }
+
+    function mulberry32(seed) {
+      let a = seed;
+      return function() {
+        a |= 0; a = a + 0x6D2B79F5 | 0;
+        let t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    function generateDemoData() {
+      const rand = mulberry32(2026);
+      const randn = () => {
+        let u = 0, v = 0;
+        while (u === 0) u = rand();
+        while (v === 0) v = rand();
+        return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+      };
+      const records = [];
+      for (let i = 0; i < 147; i++) {
+        const age = Math.round(22 + rand() * 52);
+        const sex = rand() < 0.5 ? 0 : 1;
+        const bmi = Math.round((Math.min(44, Math.max(17, 19 + rand() * 16 + (age - 45) * 0.05))) * 10) / 10;
+        const glucose = Math.round(Math.min(220, Math.max(62, 78 + (age - 22) * 0.85 + (bmi - 24) * 1.4 + randn() * 16)));
+        const z = -6.5 + 0.024 * glucose + 0.044 * age + 0.058 * bmi - 0.12 * sex;
+        const outcome = rand() < sigmoid(z) ? 1 : 0;
+        records.push({ _rowId: i + 1, Glucose: glucose, Age: age, Sex: sex, BMI: bmi, Outcome: outcome });
+      }
+      records.push({ _rowId: 148, Glucose: 238, Age: 30, Sex: 0, BMI: 21.8, Outcome: 0 });
+      records.push({ _rowId: 149, Glucose: 230, Age: 27, Sex: 1, BMI: 20.5, Outcome: 0 });
+      records.push({ _rowId: 150, Glucose: 56, Age: 71, Sex: 0, BMI: 35.0, Outcome: 1 });
+      return { headers: ["Glucose", "Age", "Sex", "BMI", "Outcome"], records, isDemo: true, fileName: "내장 합성 데모" };
+    }
+
+    // ---------- 3. 상태 및 UI ----------
+    const el = id => document.getElementById(id);
+    let dataset = null;
+    let renderedDots = [];
+
+    function updateStatusBanner() {
+      const st = el("dataStatus");
+      if (dataset.isDemo) {
+        st.className = "status-banner";
+        st.innerHTML = `⚠️ 현재 데이터: <strong>내장 합성 데모 (n=150, 난수 시드 2026)</strong> — 실제 환자 자료가 아닌 계산 엔진 검증용입니다. 상단 버튼으로 CSV를 올리거나 텍스트로 붙여넣으면 즉시 실제 분석으로 전환됩니다.`;
+        el("fileColsBadge").textContent = "자동 감지";
+      } else {
+        st.className = "status-banner real";
+        st.innerHTML = `✅ 실제 데이터 로드 완료: <strong>${dataset.fileName}</strong> (총 ${dataset.records.length.toLocaleString()}행 · ${dataset.headers.length}열) — 모든 수치는 이 자료에서 실시간으로 계산됩니다.`;
+        el("fileColsBadge").textContent = dataset.fileName;
+      }
+    }
+
+    function loadDatasetObject(parsed, sourceName, isDemo = false) {
+      dataset = { ...parsed, isDemo, fileName: sourceName };
+      updateStatusBanner();
+      populateSelects();
+      runAnalysis();
+    }
+
+    function findHeader(headers, candidates, exclude = []) {
+      const lower = headers.map(h => h.toLowerCase());
+      for (const c of candidates) {
+        const idx = lower.findIndex((h, i) => !exclude.includes(headers[i]) && (h === c || h.includes(c)));
+        if (idx >= 0) return headers[idx];
+      }
+      return "";
+    }
+
+    function populateSelects() {
+      const numericHeaders = dataset.headers.filter(col => {
+        const valid = dataset.records.map(r => toNum(r[col])).filter(v => Number.isFinite(v));
+        return valid.length >= Math.min(10, dataset.records.length * 0.5);
+      });
+      const fill = (selectId, allowNone, selected) => {
+        const s = el(selectId);
+        s.innerHTML = (allowNone ? `<option value="">(선택 안 함)</option>` : "") +
+          numericHeaders.map(col => `<option value="${col}">${col}</option>`).join("");
+        if (selected && numericHeaders.includes(selected)) s.value = selected;
+        else if (!allowNone && numericHeaders.length) s.value = numericHeaders[0];
+        else s.value = "";
+      };
+
+      const yCol = findHeader(numericHeaders, ["outcome", "target", "heartdisease", "diabetes", "num", "label", "class", "결과"]);
+      const xCol = findHeader(numericHeaders, ["glucose", "trestbps", "waist", "he_wc", "chol", "혈당", "혈압", "허리"], [yCol]);
+      const ageCol = findHeader(numericHeaders, ["age", "나이", "연령"], [yCol, xCol]);
+      const sexCol = findHeader(numericHeaders, ["sex", "gender", "pregnancies", "성별"], [yCol, xCol]);
+      const comorbCol = findHeader(numericHeaders, ["bmi", "chol", "insulin", "bloodpressure", "oldpeak", "기저질환"], [yCol, xCol, ageCol, sexCol]);
+
+      fill("colY", false, yCol || numericHeaders[numericHeaders.length - 1]);
+      fill("colX", false, xCol || numericHeaders[0]);
+      fill("colAge", true, ageCol);
+      fill("colSex", true, sexCol);
+      fill("colComorb", true, comorbCol);
+
+      const likelyZeroCols = ["glucose", "bmi", "bloodpressure", "insulin", "skinthickness"];
+      const xLow = el("colX").value.toLowerCase();
+      el("dropZeros").checked = !dataset.isDemo && likelyZeroCols.some(k => xLow.includes(k));
+    }
+
+    function buildCleanRows(dropZeros) {
+      const yCol = el("colY").value;
+      const xCol = el("colX").value;
+      const ageCol = el("colAge").value;
+      const sexCol = el("colSex").value;
+      const comorbCol = el("colComorb").value;
+
+      const yValsRaw = dataset.records.map(r => toNum(r[yCol])).filter(v => Number.isFinite(v));
+      const needsBinarize = yValsRaw.some(v => v !== 0 && v !== 1);
+
+      let zeroCount = 0;
+      const rows = [];
+      for (const r of dataset.records) {
+        let yv = toNum(r[yCol]);
+        const xv = toNum(r[xCol]);
+        if (!Number.isFinite(yv) || !Number.isFinite(xv)) continue;
+        if (needsBinarize) yv = yv > 0 ? 1 : 0;
+
+        const covs = {};
+        let bad = false;
+        for (const [key, cname] of [["age", ageCol], ["sex", sexCol], ["comorb", comorbCol]]) {
+          if (!cname) continue;
+          const cv = toNum(r[cname]);
+          if (!Number.isFinite(cv)) { bad = true; break; }
+          covs[key] = cv;
+        }
+        if (bad) continue;
+
+        const hasZero = (xv === 0) || (comorbCol && covs.comorb === 0);
+        if (hasZero) zeroCount++;
+        if (dropZeros && hasZero) continue;
+
+        rows.push({ _rowId: r._rowId, _x: xv, _y: yv, _covs: covs });
+      }
+      return { rows, zeroCount, needsBinarize };
+    }
+
+    function getSelectedCols(checkedAdj) {
+      const cols = [{ key: "x", label: el("colX").value, isPrimary: true }];
+      if (checkedAdj.includes("age") && el("colAge").value) cols.push({ key: "age", label: el("colAge").value, isPrimary: false });
+      if (checkedAdj.includes("sex") && el("colSex").value) cols.push({ key: "sex", label: el("colSex").value, isPrimary: false });
+      if (checkedAdj.includes("comorb") && el("colComorb").value) cols.push({ key: "comorb", label: el("colComorb").value, isPrimary: false });
+      return cols;
+    }
+
+    function fmtP(p) {
+      if (!Number.isFinite(p)) return "-";
+      return p < 0.0001 ? "< 0.0001" : p.toFixed(4);
+    }
+
+    function runAnalysis() {
+      const errorBox = el("errorBox");
+      errorBox.style.display = "none";
+
+      el("lblAgeCol").textContent = el("colAge").value || "미연결 (열 선택 필요)";
+      el("lblSexCol").textContent = el("colSex").value || "미연결 (열 선택 필요)";
+      el("lblComorbCol").textContent = el("colComorb").value || "미연결 (열 선택 필요)";
+
+      document.querySelectorAll(".radio-opt").forEach(o => o.classList.toggle("selected", o.querySelector("input").checked));
+      document.querySelectorAll(".adj-opt").forEach(o => {
+        const chk = o.querySelector("input").checked;
+        o.classList.toggle("active", chk);
+        o.querySelector(".status-pill").textContent = chk ? "적용됨 ✓" : "미적용";
+      });
+
+      const mode = document.querySelector('input[name="outlier"]:checked').value;
+      const checkedAdj = [...document.querySelectorAll(".adj-check:checked")].map(i => i.value);
+      const dropZeros = el("dropZeros").checked;
+
+      const { rows, zeroCount, needsBinarize } = buildCleanRows(dropZeros);
+      el("zeroCountText").textContent = `선택 열(X·기저질환)의 0값: ${zeroCount}건` + (needsBinarize ? " · Y열 이진화(0 vs >0) 적용됨" : "");
+
+      const uniCols = [{ key: "x", label: el("colX").value, isPrimary: true }];
+      const multiCols = getSelectedCols(checkedAdj);
+
+      const activeAdjLabels = multiCols.slice(1).map(c => {
+        const meta = { age: ["🧓", "age"], sex: ["🧬", "sex"], comorb: ["🩺", "comorb"] }[c.key];
+        return `<span class="chip ${meta[1]}">${meta[0]} ${c.label}</span>`;
+      });
+      el("chipBar").innerHTML = activeAdjLabels.length ? activeAdjLabels.join("") : `<span class="chip none">보정 없음 (단변량 분석)</span>`;
+
+      const useLog = mode === "log";
+      const baseMulti = fitLogisticIRLS(rows, multiCols, useLog);
+      if (baseMulti.error) {
+        errorBox.textContent = baseMulti.error;
+        errorBox.style.display = "block";
+        return;
+      }
+
+      const flaggedIds = new Set();
+      for (const [id, info] of baseMulti.cookMap.entries()) {
+        if (info.cookD > baseMulti.cookThreshold) flaggedIds.add(id);
+      }
+      el("cookRuleSub").textContent = `기준: D > 4/${rows.length} (${baseMulti.cookThreshold.toFixed(4)}) · 탐지 ${flaggedIds.size}건`;
+      el("flaggedBadge").textContent = `고영향점 ${flaggedIds.size}명`;
+
+      const cookRows = rows.filter(r => !flaggedIds.has(r._rowId));
+      const activeModel = mode === "cook" ? fitLogisticIRLS(cookRows, multiCols, useLog) : baseMulti;
+      if (activeModel.error) {
+        errorBox.textContent = activeModel.error;
+        errorBox.style.display = "block";
+        return;
+      }
+
+      const mRawUni = fitLogisticIRLS(rows, uniCols, useLog);
+      const mRawMulti = baseMulti;
+      const mCookUni = fitLogisticIRLS(cookRows, uniCols, useLog);
+      const mCookMulti = fitLogisticIRLS(cookRows, multiCols, useLog);
+
+      el("sampleBadge").textContent = `유효 n = ${activeModel.n.toLocaleString()}`;
+      el("convBadge").textContent = activeModel.converged
+        ? `IRLS 수렴 (${activeModel.iters}회)` + (activeModel.ridgeUsed ? " · 미세 규제 적용" : "")
+        : "최대 반복 도달 (결과 주의)";
+
+      el("orSdVal").textContent = activeModel.orSd.toFixed(2);
+      el("ciSdVal").textContent = `95% CI: ${activeModel.lowSd.toFixed(2)} ~ ${activeModel.highSd.toFixed(2)}`;
+      el("orRawVal").textContent = activeModel.orRaw.toFixed(3);
+      el("betaRawVal").textContent = `β = ${activeModel.betaRaw.toFixed(4)} (${useLog ? activeModel.logFormula : "원단위"})`;
+      el("pVal").textContent = fmtP(activeModel.p1);
+      const sig = activeModel.lowSd > 1.0 || activeModel.highSd < 1.0;
+      el("sigText").textContent = sig ? "통계적 유의 (1.0 미포함)" : "유의성 부족 (1.0 포함)";
+      el("r2Val").textContent = activeModel.pseudoR2.toFixed(3);
+      el("nMeta").textContent = mode === "cook" ? `고영향점 ${flaggedIds.size}건 제외` : "전체 유효행 포함";
+
+      const dirTxt = activeModel.orSd >= 1 ? "증가" : "감소";
+      const sigTxt = sig
+        ? `95% 신뢰구간에 <strong>1.0이 포함되지 않아</strong>, ${el("colX").value} 1 SD 증가 시 위험 오즈가 약 ${activeModel.orSd.toFixed(2)}배로 ${dirTxt}하는 통계적으로 유의한 관계가 관찰됩니다.`
+        : `95% 신뢰구간에 <strong>1.0이 포함되어</strong>, 두 집단 간 차이가 없다는 가설(OR=1)을 기각할 근거가 부족합니다.`;
+      el("verdictText").innerHTML = `<strong>판정:</strong> ${sigTxt}` +
+        (activeModel.droppedCols.length ? `<br><span style="color:#fde68a;">※ 분산이 0인 열 자동 제외: ${activeModel.droppedCols.join(", ")}</span>` : "");
+
+      const maxVif = activeModel.vifs.length ? Math.max(...activeModel.vifs) : 1;
+      if (maxVif >= 5) {
+        const items = activeModel.activeCols.map((c, i) => `${c.label}: ${Number.isFinite(activeModel.vifs[i]) ? activeModel.vifs[i].toFixed(2) : "∞"}`).join(" · ");
+        el("vifWarn").style.display = "block";
+        el("vifWarn").textContent = `⚠️ 다중공선성 주의 (VIF ≥ 5): ${items}. 보정변수끼리 상관관계가 높아 표준오차가 커질 수 있습니다.`;
+      } else {
+        el("vifWarn").style.display = "none";
+      }
+
+      const compareSpecs = [
+        { label: "원본 · 단변량 (보정 전)", m: mRawUni, active: mode !== "cook" && multiCols.length === 1 },
+        { label: `원본 · 다변량 (현재 보정 ${multiCols.length - 1}개)`, m: mRawMulti, active: mode !== "cook" && multiCols.length > 1 },
+        { label: "Cook's D>4/n 제외 · 단변량", m: mCookUni, active: mode === "cook" && multiCols.length === 1 },
+        { label: "Cook's D>4/n 제외 · 다변량", m: mCookMulti, active: mode === "cook" && multiCols.length > 1 }
+      ];
+      el("compareBody").innerHTML = compareSpecs.map(sp => {
+        if (!sp.m || sp.m.error) return `<tr><td>${sp.label}</td><td colspan="5">계산 불가</td></tr>`;
+        const isSig = sp.m.lowSd > 1.0 || sp.m.highSd < 1.0;
+        return `<tr class="${sp.active ? "active-row" : ""}">
+          <td style="text-align:left;">${sp.label}${sp.active ? " ◀" : ""}</td>
+          <td>${sp.m.n}</td>
+          <td>${sp.m.orSd.toFixed(2)}</td>
+          <td>${sp.m.lowSd.toFixed(2)} ~ ${sp.m.highSd.toFixed(2)}</td>
+          <td>${fmtP(sp.m.p1)}</td>
+          <td class="${isSig ? "sig-yes" : "sig-no"}">${isSig ? "유의 (1 미포함)" : "유의성 부족 (1 포함)"}</td>
+        </tr>`;
+      }).join("");
+
+      el("xCaption").textContent = `X축: ${useLog ? activeModel.logFormula : el("colX").value} · 🔴 빨간 점(Cook's D > ${baseMulti.cookThreshold.toFixed(4)})을 터치·마우스오버하세요`;
+      drawSigmoid(rows, baseMulti.cookMap, flaggedIds, activeModel, mode);
+      drawForest(activeModel);
+    }
+
+    function drawSigmoid(allRows, cookMap, flaggedIds, model, mode) {
+      const c = el("sigmoidCanvas");
+      const ctx = c.getContext("2d");
+      const w = c.width, h = c.height;
+      const padL = 44, padR = 20, padT = 22, padB = 30;
+      const pw = w - padL - padR, ph = h - padT - padB;
+
+      ctx.clearRect(0, 0, w, h);
+
+      const xTransform = x => model.useLogX ? Math.log(x + model.logShift) : x;
+      const tVals = allRows.map(r => xTransform(r._x));
+      const xMin = Math.min(...tVals), xMax = Math.max(...tVals);
+      const xSpan = Math.max(1e-6, xMax - xMin);
+      const toX = tx => padL + ((tx - xMin) / xSpan) * pw;
+
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      [0, 0.5, 1].forEach(yv => {
+        const y = padT + (1 - yv) * ph;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+        ctx.fillStyle = "#64748b";
+        ctx.font = "11px sans-serif";
+        ctx.fillText(yv.toFixed(1), 12, y + 4);
+      });
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "#64748b";
+      ctx.font = "11px sans-serif";
+      [0, 0.5, 1].forEach(frac => {
+        const v = xMin + frac * xSpan;
+        ctx.fillText(v.toFixed(1), padL + frac * pw - 12, h - 9);
+      });
+
+      renderedDots = [];
+      allRows.forEach(r => {
+        const px = toX(xTransform(r._x));
+        const jit = ((r._rowId * 37) % 11 - 5) * 1.1;
+        const py = padT + (1 - r._y) * ph + (r._y === 1 ? 8 : -8) + jit;
+        const isOut = flaggedIds.has(r._rowId);
+        const info = cookMap.get(r._rowId);
+
+        ctx.save();
+        if (isOut) {
+          ctx.globalAlpha = mode === "cook" ? 0.18 : 0.96;
+          ctx.fillStyle = "#ef4444";
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.arc(px, py, 6.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          renderedDots.push({
+            px, py, rowId: r._rowId, x: r._x, y: r._y,
+            cookD: info ? info.cookD : 0, prob: info ? info.prob : 0
+          });
+        } else {
+          ctx.fillStyle = r._y === 1 ? "rgba(37, 99, 235, 0.5)" : "rgba(100, 116, 139, 0.45)";
+          ctx.beginPath(); ctx.arc(px, py, 3.6, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      });
+
+      const col0 = model.activeCols[0];
+      ctx.strokeStyle = "#2563eb";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      for (let i = 0; i <= 120; i++) {
+        const tx = xMin + (i / 120) * xSpan;
+        const z = (tx - col0.mean) / col0.sd;
+        const prob = sigmoid(model.intercept + model.g1 * z);
+        const px = toX(tx);
+        const py = padT + (1 - prob) * ph;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+
+    function drawForest(model) {
+      const c = el("forestCanvas");
+      const ctx = c.getContext("2d");
+      const w = c.width, h = c.height;
+      const padL = 44, padR = 24;
+      const pw = w - padL - padR;
+
+      ctx.clearRect(0, 0, w, h);
+
+      const safeLow = Math.min(1e4, Math.max(1e-4, model.lowSd));
+      const safeHigh = Math.min(1e4, Math.max(1e-4, model.highSd));
+      const loBound = Math.min(0.65, safeLow * 0.85);
+      const hiBound = Math.max(1.8, safeHigh * 1.15);
+      const lnLo = Math.log(loBound), lnHi = Math.log(hiBound);
+      const toX = v => padL + ((Math.log(Math.min(1e4, Math.max(1e-4, v))) - lnLo) / (lnHi - lnLo)) * pw;
+
+      const ticks = [0.25, 0.5, 1.0, 1.5, 2.0, 3.0, 5.0, 8.0, 12.0].filter(t => t >= loBound && t <= hiBound);
+      if (!ticks.includes(1.0)) ticks.push(1.0);
+
+      ticks.forEach(t => {
+        const x = toX(t);
+        ctx.strokeStyle = t === 1.0 ? "#ef4444" : "#cbd5e1";
+        ctx.lineWidth = t === 1.0 ? 2 : 1;
+        ctx.setLineDash(t === 1.0 ? [5, 4] : []);
+        ctx.beginPath(); ctx.moveTo(x, 22); ctx.lineTo(x, h - 24); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = t === 1.0 ? "#dc2626" : "#64748b";
+        ctx.font = t === 1.0 ? "bold 11px sans-serif" : "11px sans-serif";
+        ctx.fillText(t.toFixed(t < 1 ? 2 : 1), x - 10, h - 8);
+      });
+
+      const sig = model.lowSd > 1.0 || model.highSd < 1.0;
+      const color = sig ? "#2563eb" : "#f59e0b";
+      const cy = 48;
+
+      ctx.fillStyle = "#475569";
+      ctx.font = "bold 11px sans-serif";
+      ctx.fillText(`OR = ${model.orSd.toFixed(2)} (95% CI: ${model.lowSd.toFixed(2)} ~ ${model.highSd.toFixed(2)}) · n = ${model.n}`, padL, 15);
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(toX(safeLow), cy); ctx.lineTo(toX(safeHigh), cy); ctx.stroke();
+      [safeLow, safeHigh].forEach(v => {
+        ctx.beginPath(); ctx.moveTo(toX(v), cy - 8); ctx.lineTo(toX(v), cy + 8); ctx.stroke();
+      });
+
+      const ox = toX(model.orSd);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(ox, cy - 10); ctx.lineTo(ox + 9, cy);
+      ctx.lineTo(ox, cy + 10); ctx.lineTo(ox - 9, cy);
+      ctx.closePath(); ctx.fill();
+    }
+
+    const sigCanvas = el("sigmoidCanvas");
+    const tooltip = el("dotTooltip");
+    function handleDotInspect(clientX, clientY) {
+      const rect = sigCanvas.getBoundingClientRect();
+      const mx = (clientX - rect.left) * (sigCanvas.width / rect.width);
+      const my = (clientY - rect.top) * (sigCanvas.height / rect.height);
+      const hit = renderedDots.find(d => Math.hypot(d.px - mx, d.py - my) < 15);
+      if (hit) {
+        tooltip.innerHTML =
+          `<strong style="color:#fca5a5;">고영향점 (행 #${hit.rowId})</strong>` +
+          `원인 X = <b>${hit.x}</b> · 실제 Y = <b>${hit.y}</b><br>` +
+          `모델 예측 확률 = <b>${(hit.prob * 100).toFixed(1)}%</b><br>` +
+          `Cook's D = <b>${hit.cookD.toFixed(4)}</b><br>` +
+          `<span style="color:#cbd5e1;">추세와 반대 방향·극단 X로 회귀선을 끌어당기는 관측치</span>`;
+        tooltip.style.left = `${Math.min(rect.width - 235, Math.max(8, clientX - rect.left + 10))}px`;
+        tooltip.style.top = `${Math.max(8, clientY - rect.top - 92)}px`;
+        tooltip.classList.add("show");
+      } else {
+        tooltip.classList.remove("show");
+      }
+    }
+    sigCanvas.addEventListener("mousemove", e => handleDotInspect(e.clientX, e.clientY));
+    sigCanvas.addEventListener("click", e => handleDotInspect(e.clientX, e.clientY));
+    sigCanvas.addEventListener("mouseleave", () => tooltip.classList.remove("show"));
+
+    el("csvInput").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const parsed = parseCSV(ev.target.result);
+        if (!parsed) {
+          el("errorBox").textContent = "CSV 파일을 읽지 못했습니다. 첫 줄에 열 이름이 있는 쉼표 구분(.csv) 파일인지 확인해 주세요.";
+          el("errorBox").style.display = "block";
+          return;
+        }
+        loadDatasetObject(parsed, file.name, false);
+      };
+      reader.readAsText(file, "utf-8");
+    });
+
+    el("applyPasteBtn").addEventListener("click", () => {
+      const parsed = parseCSV(el("csvPasteArea").value);
+      if (!parsed) {
+        el("errorBox").textContent = "붙여넣은 CSV 내용을 읽지 못했습니다. 첫 줄에 열 이름을 포함해 2줄 이상 입력해 주세요.";
+        el("errorBox").style.display = "block";
+        return;
+      }
+      loadDatasetObject(parsed, "직접 붙여넣은 CSV", false);
+    });
+
+    el("loadDemoBtn").addEventListener("click", () => {
+      loadDatasetObject(generateDemoData(), "내장 합성 데모", true);
+    });
+
+    ["colY", "colX", "colAge", "colSex", "colComorb", "dropZeros"].forEach(id => {
+      el(id).addEventListener("change", runAnalysis);
+    });
+    document.querySelectorAll('input[name="outlier"], .adj-check').forEach(inp => {
+      inp.addEventListener("change", runAnalysis);
+    });
+
+    // 초기화: EMBEDDED_CSV가 채워져 있으면 우선 로드
+    const embeddedParsed = parseCSV(EMBEDDED_CSV);
+    if (embeddedParsed) {
+      loadDatasetObject(embeddedParsed, "코드 내장 CSV", false);
+    } else {
+      loadDatasetObject(generateDemoData(), "내장 합성 데모", true);
+    }
+  </script>
+</body>
+</html>
